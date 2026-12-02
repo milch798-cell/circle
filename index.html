@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>원의 넓이 탐구</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: 밝고 차분한 수학 교실, 교사가 화면에 띄워 함께 따라가는 탐구 도구
+IDEA: 교과서 '원을 잘게 잘라 붙이기' 활동지가 살아 움직이는 판
+PICTURE: 원 조각이 날아가 직사각형으로 모이는 큰 캔버스(첫 화면 중심)
+COLOUR and TYPE: 교과서의 하늘색·살구색 조각, 빨간(위쪽 호)·파란(아래쪽 호) 테두리 / Jua 제목 + Noto Sans KR
+LAYOUT: 제목 → 큰 캔버스 + 조절판 → 조각 수별 비교 → 공식 유도 단계 카드
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1720);--panel:light-dark(#eef5fc,#17222e);--ink:light-dark(#18202a,#e8eef5);--mute:light-dark(#5a6878,#9fb0c2);
+--blue:light-dark(#a7c7ea,#5b84b3);--orange:light-dark(#f7c48b,#c98a45);--red:#e0262f;--arcb:light-dark(#2f8fd8,#6cb6f0);
+--accent:light-dark(#1d6fc4,#7fbdf5);--line:light-dark(#d5e2ef,#2a3a4b);--good:light-dark(#1f8a4c,#5fd18f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,3.5vw,52px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-family:Jua,"Noto Sans KR",sans-serif;font-weight:400;line-height:1.1;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,4.4vw,48px)}h2{font-size:clamp(24px,3vw,34px);margin-bottom:14px}
+.lead{color:var(--mute);max-width:66ch;margin:8px 0 0}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;margin-top:20px}
+.fig{position:relative;min-height:420px;background:var(--panel);border-radius:18px}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.ctrl{background:var(--panel);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:16px}
+.lab{font-weight:600;font-size:15px;margin-bottom:6px;display:flex;justify-content:space-between}
+.lab b{color:var(--accent);font-family:Jua,sans-serif;font-size:20px;font-weight:400}
+.chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+button{font:inherit;color:inherit;cursor:pointer;border:2px solid var(--line);background:var(--bg);border-radius:10px;min-height:44px;padding:4px 8px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.chips button.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:800}
+.big{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:800;font-size:17px;width:100%}
+input[type=range]{width:100%;accent-color:var(--accent);height:30px}
+.stats{display:grid;gap:6px;font-size:14px}
+.stats div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed var(--line);padding-bottom:4px}
+.stats span:last-child{font-weight:800;white-space:nowrap;text-align:right}
+.meter{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:3px}
+.meter i{display:block;height:100%;background:var(--orange);transition:width .4s}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.card{background:var(--panel);border:2px solid transparent;border-radius:14px;padding:10px;text-align:left}
+.card.on{border-color:var(--accent)}
+.card canvas{width:100%;height:70px;display:block}
+.card strong{font-family:Jua,sans-serif;font-weight:400;font-size:19px}
+.card small{color:var(--mute);display:block}
+.steps{display:grid;gap:12px;max-width:860px}
+.step{background:var(--panel);border-radius:16px;padding:16px 18px;border-left:6px solid var(--line)}
+.step.done{border-left-color:var(--good)}.step.lock{opacity:.45;pointer-events:none}
+.step h3{margin:0 0 6px;font-size:18px}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.opts button.bad{border-color:var(--red);color:var(--red)}.opts button.ok{border-color:var(--good);color:var(--good);font-weight:800}
+.say{margin:10px 0 0;font-weight:600;display:none}.done .say{display:block}
+.eq{font-family:Jua,sans-serif;font-size:clamp(20px,2.6vw,26px);margin:8px 0 0;line-height:1.5}
+.r{color:var(--red)}.b{color:var(--accent)}
+.final{background:var(--accent);color:#fff;border-radius:18px;padding:22px;text-align:center;display:none;margin-top:6px}
+.final.show{display:block}.final .eq{font-size:clamp(24px,4vw,38px)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.row button{padding:4px 16px}
+.note{font-size:13px;color:var(--mute)}
+@media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}.fig{min-height:320px}}
+@media(max-width:600px){.fig{min-height:260px}.chips{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.meter i{transition:none}}
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+  <h1>원을 잘게 잘라 붙이면 어떤 모양이 될까?</h1>
+  <p class="lead">원을 똑같이 나눈 뒤 조각을 위아래로 엇갈려 붙여 봅니다. 조각 수를 128, 256까지 늘리며 모양이 무엇에 가까워지는지 살펴보세요.</p>
+  <div class="stage">
+    <div class="fig" id="fig"><canvas id="cv" aria-label="원 조각을 재배열하는 시뮬레이션"></canvas></div>
+    <div class="ctrl">
+      <div><div class="lab">몇 등분할까요? <b id="nOut">8등분</b></div><div class="chips" id="chips"></div></div>
+      <button class="big" id="play">▶ 조각 붙이기</button>
+      <div><div class="lab">원 ↔ 붙인 모양</div><input type="range" id="tR" min="0" max="1000" value="0" aria-label="재배열 진행 정도"></div>
+      <div><div class="lab">반지름 <b id="rOut">5 cm</b></div><input type="range" id="rR" min="1" max="20" value="5" aria-label="반지름"></div>
+      <div class="stats" id="stats"></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" style="background:var(--panel)"><div class="wrap">
+  <h2>조각 수에 따라 비교하기</h2>
+  <p class="lead" style="margin:-6px 0 14px">잘게 자를수록 위아래 울퉁불퉁함과 양 끝 기울어짐이 줄어듭니다. 카드를 누르면 위 시뮬레이션이 바뀝니다.</p>
+  <div class="gal" id="gal"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>원의 넓이 공식 만들기</h2>
+  <div class="row"><button id="showAll">모든 단계 보기</button><button id="reset">처음부터 다시</button></div>
+  <div class="steps" id="steps"></div>
+  <div class="final" id="final">
+    <div style="font-family:Jua,sans-serif;font-size:22px">그래서</div>
+    <p class="eq">(원의 넓이) = (반지름) × (반지름) × (원주율)</p>
+    <p class="eq" id="finNum" style="font-size:20px"></p>
+  </div>
+</div></section>
+
+<script>
+{
+const NS=[4,8,16,32,64,128,256];
+const cv=document.getElementById('cv'),fig=document.getElementById('fig');
+let n=8,t=0,anim=null,rcm=5,hl='';
+const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
+const css=k=>{probe.style.color=`var(${k})`;return getComputedStyle(probe).color;};
+const ease=x=>x<.5?2*x*x:1-(-2*x+2)**2/2;
+const clamp=x=>Math.max(0,Math.min(1,x));
+const fmt=(x,d=2)=>(+x.toFixed(d)).toLocaleString('ko-KR');
+
+function layout(n,R,Xc,Yc){
+  const a=2*Math.PI/n,m=n/2,c=2*R*Math.sin(a/2),W=m*c+c/2,top=Yc-R/2,P=[];
+  const xb0=Xc-W/2+c/2;
+  for(let k=0;k<m;k++){
+    P.push({top:true,th:Math.PI+(k+.5)*a,ax:xb0+k*c,ay:top+R,phi:-Math.PI/2,ord:2*k});
+    P.push({top:false,th:Math.PI-(k+.5)*a,ax:xb0+k*c+c/2,ay:top+R*(1-Math.cos(a/2)),phi:Math.PI/2,ord:2*k+1});
+  }
+  return {P,a,W,c,top};
+}
+function sector(ctx,x,y,phi,R,a,fill,arcCol,lw){
+  ctx.beginPath();ctx.moveTo(x,y);ctx.arc(x,y,R,phi-a/2,phi+a/2);ctx.closePath();
+  ctx.fillStyle=fill;ctx.fill();
+  if(lw>0){ctx.lineWidth=lw;ctx.strokeStyle='rgba(20,30,40,.5)';ctx.stroke();}
+  ctx.beginPath();ctx.arc(x,y,R,phi-a/2,phi+a/2);ctx.strokeStyle=arcCol;ctx.lineWidth=2;ctx.stroke();
+}
+function drawShape(ctx,n,R,Xc,Yc,t){
+  const L=layout(n,R,Xc,Yc),blue=css('--blue'),or=css('--orange'),red=css('--red'),ab=css('--arcb');
+  const lw=Math.min(1,(2*Math.PI*R/n)/8);
+  for(const p of L.P){
+    const d=.35*p.ord/n,q=ease(clamp((t-d)/.65));
+    let dphi=p.phi-p.th;dphi=Math.atan2(Math.sin(dphi),Math.cos(dphi));
+    const x=Xc+(p.ax-Xc)*q,y=Yc+(p.ay-Yc)*q,ph=p.th+dphi*q;
+    sector(ctx,x,y,ph,R,L.a,p.top?blue:or,p.top?red:ab,lw);
+  }
+  return L;
+}
+function arrowLine(ctx,x1,y1,x2,y2,col){
+  ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+  const ang=Math.atan2(y2-y1,x2-x1);
+  for(const [x,y,s] of [[x2,y2,1],[x1,y1,-1]]){ctx.beginPath();ctx.moveTo(x,y);
+    ctx.lineTo(x-s*9*Math.cos(ang-.45),y-s*9*Math.sin(ang-.45));ctx.lineTo(x-s*9*Math.cos(ang+.45),y-s*9*Math.sin(ang+.45));ctx.fill();}
+}
+function label(ctx,txt,x,y,col,al='center',size=16){
+  ctx.font=`${size}px Jua, "Noto Sans KR", sans-serif`;ctx.textAlign=al;ctx.textBaseline='middle';
+  const w=ctx.measureText(txt).width,bx=al==='center'?x-w/2:al==='right'?x-w:x;
+  ctx.fillStyle=css('--panel');ctx.fillRect(bx-5,y-12,w+10,24);ctx.fillStyle=col;ctx.fillText(txt,x,y);
+}
+function draw(){
+  const dpr=devicePixelRatio||1,W=fig.clientWidth,H=fig.clientHeight;
+  cv.width=W*dpr;cv.height=H*dpr;const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,W,H);
+  const R=Math.min((W-60)/3.35,(H-90)/2.15),Xc=W/2,Yc=H/2+6;
+  const L=drawShape(ctx,n,R,Xc,Yc,t),ink=css('--ink'),red=css('--red'),acc=css('--accent');
+  if(t<.02){
+    ctx.strokeStyle=ink;ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(Xc,Yc);ctx.lineTo(Xc+R,Yc);ctx.stroke();
+    label(ctx,'반지름',Xc+R/2,Yc-16,ink,'center',15);
+    label(ctx,'원주의 1/2',Xc,Yc-R-16,red,'center',15);
+  }
+  if(t>.98){
+    const left=Xc-L.W/2,right=Xc+L.W/2,top=L.top,bot=top+R;
+    const hiW=hl==='w'||hl==='all',hiH=hl==='h'||hl==='all';
+    arrowLine(ctx,left+L.c/2,top-18,right-L.c/2,top-18,red);
+    label(ctx,hiW?'가로 = 원주의 1/2 = 반지름 × 원주율':'가로 ≈ 원주의 1/2',Xc,top-38,red,'center',hiW?18:16);
+    arrowLine(ctx,left-16,top,left-16,bot,acc);
+    ctx.save();ctx.translate(left-36,(top+bot)/2);ctx.rotate(-Math.PI/2);
+    label(ctx,hiH?'세로 = 반지름':'세로 ≈ 반지름',0,0,acc,'center',hiH?18:16);ctx.restore();
+    if(hl==='all'||hl==='rect'){ctx.setLineDash([7,5]);ctx.strokeStyle=css('--good');ctx.lineWidth=2.5;
+      ctx.strokeRect(left+L.c/4,top,L.W-L.c/2,R);ctx.setLineDash([]);}
+  }
+}
+const ro=new ResizeObserver(draw);ro.observe(fig);
+
+function stats(){
+  const a=2*Math.PI/n,c=2*Math.sin(a/2),bump=1-Math.cos(a/2),slant=180/n,wRatio=(n/2*c+c/2)/Math.PI;
+  document.getElementById('nOut').textContent=n+'등분';
+  document.getElementById('rOut').textContent=rcm+' cm';
+  document.getElementById('stats').innerHTML=`
+    <div><span>조각 하나의 중심각</span><span>${fmt(360/n,2)}°</span></div>
+    <div><span>위·아래 울퉁불퉁한 높이<br><small class="note">반지름에 대한 비율</small></span><span>${fmt(bump*100,3)}%</span></div>
+    <div class="meter"><i style="width:${Math.min(100,bump*100*4)}%"></i></div>
+    <div><span>양 끝이 기울어진 각</span><span>${fmt(slant,2)}°</span></div>
+    <div class="meter"><i style="width:${Math.min(100,slant/45*100)}%"></i></div>
+    <div><span>가로 ÷ (원주의 1/2)</span><span>${fmt(wRatio,4)}</span></div>
+    <div><span>가로 (반지름 ${rcm} cm)</span><span>≈ ${fmt(rcm*3.14,2)} cm</span></div>
+    <div><span>세로</span><span>${rcm} cm</span></div>
+    <div><span>넓이 = 가로 × 세로</span><span>${fmt(rcm*rcm*3.14,2)} cm²</span></div>`;
+  document.getElementById('finNum').textContent=`반지름이 ${rcm} cm이면 ${rcm} × ${rcm} × 3.14 = ${fmt(rcm*rcm*3.14,2)} (cm²)`;
+}
+function setN(v){n=v;
+  document.querySelectorAll('#chips button').forEach(b=>b.classList.toggle('on',+b.dataset.n===n));
+  document.querySelectorAll('.card').forEach(b=>b.classList.toggle('on',+b.dataset.n===n));
+  stats();draw();}
+document.getElementById('chips').innerHTML=NS.map(v=>`<button data-n="${v}">${v}</button>`).join('');
+document.getElementById('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setN(+b.dataset.n)});
+
+const tR=document.getElementById('tR'),play=document.getElementById('play');
+function setT(v){t=v;tR.value=Math.round(v*1000);play.textContent=t>.5?'◀ 다시 원으로':'▶ 조각 붙이기';draw();}
+const goT=v=>{cancelAnimationFrame(anim);setT(v)};
+tR.addEventListener('input',()=>{cancelAnimationFrame(anim);setT(tR.value/1000)});
+play.addEventListener('click',()=>{
+  cancelAnimationFrame(anim);const from=t,to=t>.5?0:1,dur=matchMedia('(prefers-reduced-motion: reduce)').matches?1:1800,st=performance.now();
+  const step=now=>{const k=clamp((now-st)/dur);setT(from+(to-from)*k);if(k<1)anim=requestAnimationFrame(step)};
+  anim=requestAnimationFrame(step);
+});
+document.getElementById('rR').addEventListener('input',e=>{rcm=+e.target.value;stats()});
+
+// gallery
+const gal=document.getElementById('gal'),GN=[8,16,32,64,128,256];
+gal.innerHTML=GN.map(v=>{const a=2*Math.PI/v;return `<button class="card" data-n="${v}"><canvas></canvas><strong>${v}등분</strong><small>울퉁불퉁 ${fmt((1-Math.cos(a/2))*100,3)}% · 기울기 ${fmt(180/v,2)}°</small></button>`}).join('');
+function drawGal(){gal.querySelectorAll('.card').forEach(card=>{
+  const c=card.querySelector('canvas'),dpr=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;
+  c.width=W*dpr;c.height=H*dpr;const ctx=c.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);
+  const R=Math.min((W-8)/3.4,H-12);drawShape(ctx,+card.dataset.n,R,W/2,H/2,1);});}
+const roG=new ResizeObserver(drawGal);roG.observe(gal);
+gal.addEventListener('click',e=>{const b=e.target.closest('.card');if(!b)return;setN(+b.dataset.n);goT(1);fig.scrollIntoView({behavior:'smooth',block:'center'})});
+
+// derivation steps
+const S=[
+ {q:'원을 256등분해서 붙이면 어떤 도형에 가까워지나요?',o:['평행사변형','직사각형','삼각형'],a:1,hl:'rect',
+  say:'잘게 자를수록 위아래가 평평해지고 양 끝이 똑바로 서서 <b class="b">직사각형</b>에 가까워져요. 그리고 넓이는 원과 똑같아요!',
+  eq:'(원의 넓이) = (직사각형의 넓이) = (가로) × (세로)'},
+ {q:'직사각형의 가로는 원의 어느 부분과 길이가 같을까요? (빨간 테두리를 보세요)',o:['지름','원주의 1/2','반지름'],a:1,hl:'w',
+  say:'가로는 빨간 테두리, 곧 원 둘레의 위쪽 절반이에요.',eq:'(가로) = <span class="r">(원주) × 1/2</span>'},
+ {q:'원주는 어떻게 구하나요?',o:['반지름 × 원주율','지름 × 원주율','지름 ÷ 원주율'],a:1,hl:'w',
+  say:'원주율은 (원주) ÷ (지름)이므로 (원주) = (지름) × (원주율)이에요.',
+  eq:'(가로) = (지름) × (원주율) × 1/2 = <span class="r">(반지름) × (원주율)</span>'},
+ {q:'직사각형의 세로는 원의 어느 부분과 같을까요?',o:['지름','원주','반지름'],a:2,hl:'h',
+  say:'조각의 꼭짓점은 원의 중심, 호는 원 둘레이므로 세로는 <b class="b">반지름</b>이에요.',eq:'(세로) = <span class="b">(반지름)</span>'},
+ {q:'가로와 세로를 곱하면 원의 넓이는?',o:['반지름 × 원주율','반지름 × 반지름 × 원주율','지름 × 지름 × 원주율'],a:1,hl:'all',
+  say:'가로 × 세로를 정리하면 공식이 완성돼요.',
+  eq:'(원의 넓이) = <span class="r">(반지름) × (원주율)</span> × <span class="b">(반지름)</span><br>= (반지름) × (반지름) × (원주율)'}
+];
+let cur=0;const stEl=document.getElementById('steps'),fin=document.getElementById('final');
+stEl.innerHTML=S.map((s,i)=>`<div class="step lock" id="s${i}"><h3>${i+1}단계. ${s.q}</h3>
+ <div class="opts">${s.o.map((o,j)=>`<button data-i="${i}" data-j="${j}">${o}</button>`).join('')}</div>
+ <p class="say">${s.say}</p><p class="eq say">${s.eq}</p></div>`).join('');
+function refresh(){S.forEach((s,i)=>{const el=document.getElementById('s'+i);el.classList.toggle('lock',i>cur);el.classList.toggle('done',i<cur)});
+  fin.classList.toggle('show',cur>=S.length);}
+function solve(i){const el=document.getElementById('s'+i);el.querySelectorAll('button').forEach(b=>{b.classList.remove('bad');if(+b.dataset.j===S[i].a)b.classList.add('ok')});}
+stEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i,j=+b.dataset.j;if(i!==cur)return;
+  if(j!==S[i].a){b.classList.add('bad');return;}
+  solve(i);cur=i+1;hl=S[i].hl;if(n<64)setN(256);goT(1);refresh();
+  const nx=document.getElementById('s'+cur)||fin;nx.scrollIntoView({behavior:'smooth',block:'nearest'});});
+document.getElementById('showAll').addEventListener('click',()=>{S.forEach((s,i)=>solve(i));cur=S.length;hl='all';setN(256);goT(1);refresh();});
+document.getElementById('reset').addEventListener('click',()=>{stEl.querySelectorAll('.opts button').forEach(b=>b.className='');cur=0;hl='';setN(8);goT(0);refresh();});
+
+refresh();setN(8);
+if(document.fonts)document.fonts.ready.then(()=>{draw();drawGal()});
+}
+</script>
+</body>
+</html>
